@@ -8,7 +8,7 @@ This is an unofficial plugin. It is not made by Anthropic.
 
 - 5-hour, weekly and weekly Fable usage.
 - A small block with a bar, a percentage and the reset time for each. In the desktop app it floats at the bottom right of the conversation, above the message box.
-- One line in the bar under the message box, for example `Usage 5h 12% · 7d 40% · Fable 8%`. Claude Code sets its color.
+- One white line level with the row under the message box, to its right, for example `Usage 5h 12% · 7d 40% · Fable 8%`. Where there is no room beside the message box, the line moves into that row, where the app draws it gray.
 
 A limit that has passed its reset time shows a dash until a new reading arrives. A number more than 3 minutes old is marked with its age, in the block and in the line, for example `Fable 8% (2h old)`.
 

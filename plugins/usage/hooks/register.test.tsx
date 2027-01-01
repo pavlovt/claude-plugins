@@ -229,6 +229,27 @@ test('the floating block is one line where the full one does not fit', async ($,
   await ui.unmount()
 })
 
+test('a white line replaces the gray one where there is room beside the message box', async ($, on) => {
+  const { app, clock } = world(on)
+  await $.session.start(start)
+  await clock.advance(1)
+  expect(app.line).toBe('5h 34% · 7d 87% · Fable 40%')
+  const wide = await $.ui.mount({ ...BLOCK, props: { ...BLOCK.props, maxColumns: 60 } })
+  const line = await wide.find({ type: 'Text', text: 'Usage 5h 34% · 7d 87% · Fable 40%' })
+  expect(line?.props).toMatchObject({ color: 'text' })
+  expect(app.line).toBe('undefined')
+  app.five = 51
+  await clock.advance(75_000)
+  expect(await wide.find({ type: 'Text', text: 'Usage 5h 51% · 7d 87% · Fable 40%' })).toBeDefined()
+  expect(app.line).toBe('undefined')
+  await wide.unmount()
+
+  const narrow = await $.ui.mount(BLOCK)
+  expect(await narrow.find({ type: 'Text', text: /^Usage 5h/ })).toBeUndefined()
+  expect(app.line).toBe('5h 51% · 7d 87% · Fable 40%')
+  await narrow.unmount()
+})
+
 const stored = (fields: Record<string, unknown>) => ({
   id: 'five_hour',
   label: '5-hour',

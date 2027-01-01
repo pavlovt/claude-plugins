@@ -45,4 +45,5 @@ Publishing on GitHub comes after the trial works.
   So the block floats above the message box instead (`BesidePrompt`), and no tab is opened.
 - Only `Box`, `Text` and `Client` may be drawn there, so the minimize control is a clickable row.
 - The plugin's name is `Usage` with a capital because the app writes it in front of the line.
-- The line is now the status line under the message box. Its text color cannot be set.
+- The line is now the status line under the message box. The app draws it gray and the color cannot
+  be set, so a white line is drawn beside that row, and the gray one shows only where it has no room.
