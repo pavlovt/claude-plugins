@@ -99,13 +99,14 @@ The block starts at the bottom right, just above the message box. To put it back
 
 ### Limits
 
-The app gives the plugin an area above the message box to draw in, and the block cannot leave it:
+**The block moves mostly left and right, and only a little up and down.** This is a limit of the Claude Code desktop app, not a choice of the plugin: the app lets a plugin draw only in a low, wide area above the message box, and cuts off everything outside it.
+
+The area is:
 
 | Direction | How far |
 |---|---|
 | Left and right | The whole width of the conversation |
-| Up | 14 rows of text above the message box at most, less in a low window |
-| Down | To the message box, not over or under it |
+| Up and down | Between the message box and 14 rows of text above it at most, less in a low window |
 
 The block itself takes part of the 14 rows. The full block with three limits can move up about 3 rows, and the minimized one about 12.
 

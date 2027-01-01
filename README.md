@@ -1,3 +1,5 @@
+<img src="images/banner.png" alt="claude-plugins: plugins for Claude Code. Small, where you work. A chat with the usage block over it, showing the 5-hour, weekly and Fable limits." width="100%">
+
 # claude-plugins
 
 Plugins for Claude Code.
@@ -22,7 +24,7 @@ The same numbers are also in a line under the message box:
 
 <img src="plugins/usage/images/line.png" width="720" alt="The message box with the line Usage 5h 8% · 7d 90% · Fable 43% below it">
 
-[Read how to use it](plugins/usage).
+[Read how to use it](plugins/usage), or see the [project page](https://pavlovt.github.io/projects/claude-plugins/).
 
 ## Install
 
