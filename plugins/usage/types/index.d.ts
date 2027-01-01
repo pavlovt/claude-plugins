@@ -1,0 +1,33 @@
+/** One plan limit as last observed. */
+export type UsageWindow = {
+  /** `five_hour`, `seven_day`, or `seven_day:<model>` in lower case, such as `seven_day:fable`. */
+  id: string
+  /** Shown in the panel: `5-hour`, `Weekly`, `Weekly · Fable`. */
+  label: string
+  /** Shown in the one-line form: `5h`, `7d`, `Fable`. */
+  short: string
+  /** 0 to 100. */
+  percent: number
+  /** ISO 8601. */
+  resetsAt?: string
+  /** When this window was observed, in ms since the epoch. */
+  seenAt: number
+}
+
+/** What is known of the limits, as kept in the session and shared between sessions. */
+export type Reading = {
+  /** When the app last gave its complete list, in ms since the epoch; 0 when it has not. */
+  listedAt: number
+  windows: UsageWindow[]
+}
+
+declare module 'claude-code' {
+  interface PluginState {
+    usage: {
+      reading: Shaped<Reading>
+      now: number
+      isMinimized: boolean
+      problem: string
+    }
+  }
+}

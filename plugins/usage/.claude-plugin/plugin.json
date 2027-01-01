@@ -1,0 +1,10 @@
+{
+  "name": "usage",
+  "version": "0.1.0",
+  "description": "Live plan usage: 5-hour, weekly and weekly Fable, in a panel and in one line",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "pavlovt"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,43 @@
+# Plan: `usage` plugin, trial
+
+Goal: plan usage (5-hour, weekly, weekly Fable) that is always current, as a block in the desktop
+app's right column and as one white line above the message box.
+
+## Why the original goes stale
+
+`claude-code-limits` changes its numbers only on `session.measure`, which follows a response in the
+same session. An idle session misses what other sessions use, a window that resets keeps its old
+percentage, and the "in 3h 39m" text stands still.
+
+## How this one refreshes
+
+1. Every 15 s: redraw the countdown and take a newer reading that another session has stored.
+2. Every 60 s: ask the app (`ccd_session_mgmt` / `get_usage`, which includes Fable). Sessions share
+   the reading and the time of the last attempt in `$.store`, so many sessions make one call.
+3. `session.measure` updates 5-hour and weekly at once. It is the only source in a terminal.
+4. For each window the newest reading wins. The app answers from a cache up to 60 s old, so its
+   answers are dated 60 s back. For the same reason there is no extra request after a turn.
+5. The app's answer is the complete list: a limit it no longer reports goes away.
+6. A window past its reset time shows a dash, not its old percentage.
+7. If refreshing fails, the last numbers stay, each marked with its age once it is over 3 min old.
+   It retries after 15 s, then at longer intervals up to 2 min.
+
+## Steps
+
+| # | Step | Model, effort | Why |
+|---|---|---|---|
+| 1 | Plan and design | Opus, main session | Decides the refresh rules |
+| 2 | `hooks/usage.ts`: parse, merge, format; its tests | Sonnet, medium | Pure functions with a fixed contract |
+| 3 | `hooks/register.tsx`: refresh, panel, line, command; its tests | Opus, main session | Timing and plugin API details |
+| 4 | Validate, type-check, run tests | Opus, main session | Commands only |
+| 5 | Independent review | Opus, high | Races and stale data are easy to miss |
+| 6 | README, marketplace file | Sonnet, low | Writing from a finished plugin |
+| 7 | Trial in the app | Opus, main session, with the user | Only the app shows the seat and clicks |
+
+Publishing on GitHub comes after the trial works.
+
+## Open until the trial
+
+- Does the app seat the widget in the right column or over the chat?
+- Do clicks reach the minimize button there? If not, `/usage-panel` does the same.
+- May a plugin call the app's usage tool? If not, Fable is unavailable.

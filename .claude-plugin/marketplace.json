@@ -1,0 +1,13 @@
+{
+  "name": "pavlovt-plugins",
+  "owner": {
+    "name": "pavlovt"
+  },
+  "plugins": [
+    {
+      "name": "usage",
+      "source": "./plugins/usage",
+      "description": "Live plan usage: 5-hour, weekly and weekly Fable, in a panel and in one line"
+    }
+  ]
+}
