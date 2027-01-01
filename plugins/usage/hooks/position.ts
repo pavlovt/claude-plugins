@@ -1,4 +1,4 @@
-import type { Position } from '../types'
+import type { Choices, Position } from '../types'
 
 /** Where the block is drawn, in character cells from the chat's right edge and up from the lowest place. */
 export type Place = { fromRight: number; up: number }
@@ -48,13 +48,17 @@ export const readPosition = (value: unknown): Position | undefined => {
   return { side, gap, up }
 }
 
-export type DragMessage = Place & Limits & { type: 'move' | 'drop' }
+export const isSamePosition = (a: Position, b: Position) =>
+  a.side === b.side && a.gap === b.gap && a.up === b.up
 
-export const readDrag = (value: unknown): DragMessage | undefined => {
+/** What the block reports as chosen, or nothing where the message is something else. */
+export const readChoices = (value: unknown): Partial<Choices> | undefined => {
   if (typeof value !== 'object' || value === null) return undefined
-  const { type, fromRight, up, maxRight, maxUp } = value as Record<string, unknown>
-  if (type !== 'move' && type !== 'drop') return undefined
-  const isPlace = [fromRight, up].every(n => typeof n === 'number' && Number.isFinite(n))
-  if (!isPlace || !isCount(maxRight) || !isCount(maxUp)) return undefined
-  return { type, fromRight: fromRight as number, up: up as number, maxRight, maxUp }
+  const { position, isMinimized, isClosed } = value as Record<string, unknown>
+  const chosen: Partial<Choices> = {}
+  const at = readPosition(position)
+  if (at) chosen.position = at
+  if (typeof isMinimized === 'boolean') chosen.isMinimized = isMinimized
+  if (typeof isClosed === 'boolean') chosen.isClosed = isClosed
+  return Object.keys(chosen).length > 0 ? chosen : undefined
 }

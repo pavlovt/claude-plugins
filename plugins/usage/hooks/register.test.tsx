@@ -4,21 +4,6 @@ import type { On } from 'claude-code'
 const START = Date.parse('2027-01-01T10:00:00.000Z')
 const RESET = '2027-01-01T12:40:00.000Z'
 
-const PANE = {
-  plugin: 'Usage',
-  component: 'Pane',
-  requestId: 'usage',
-  surface: 'desktop',
-  props: {
-    title: 'Usage',
-    isFocused: false,
-    bodyColumns: 40,
-    placement: 'widget',
-    scroll: { offset: 0, bodyRows: 20 },
-    view: {},
-  },
-} as const
-
 const BLOCK = {
   plugin: 'Usage',
   component: 'BesidePrompt',
@@ -47,14 +32,14 @@ const answer = (five: number, fable = 40) => ({
 
 /** Stands for the engine and the app; `app.five` is what the app would report now. */
 const world = (on: On, store: Record<string, unknown> | null = {}, isRefused = false) => {
-  const app = { five: 34, calls: 0, isDown: false, isHung: false, hasFable: true, line: '', opened: 0 }
+  const app = { five: 34, calls: 0, isDown: false, isHung: false, hasFable: true, line: '', opened: 0, surfaces: ['desktop'] }
   const clock = mock.clock(on, { now: START })
   if (store) mock.store(on, store)
   on('command.register', () => {
     if (isRefused) throw new Error('refused')
     return { value: { command: 'usage-panel' } }
   })
-  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  on('session.surfaces', () => ({ value: app.surfaces }) as never)
   on('ui.open', () => {
     app.opened += 1
     return { value: { isPlaced: true } }
@@ -87,13 +72,13 @@ test('an idle session follows usage made elsewhere', async ($, on) => {
   const { app, clock } = world(on)
   await $.session.start(start)
   await clock.advance(1)
-  const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: '34%' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /Fable/ })).toBeDefined()
+  const ui = await $.ui.mount(BLOCK)
+  expect(await ui.find({ type: 'Text', text: '34%', in: 'block' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Fable/, in: 'block' })).toBeDefined()
 
   app.five = 51
   await clock.advance(75_000)
-  expect(await ui.find({ type: 'Text', text: '51%' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '51%', in: 'block' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -101,10 +86,10 @@ test('the countdown moves while nothing else changes', async ($, on) => {
   const { clock } = world(on)
   await $.session.start(start)
   await clock.advance(1)
-  const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: /in 2h 40m|in 2h 39m/ })).toBeDefined()
+  const ui = await $.ui.mount(BLOCK)
+  expect(await ui.find({ type: 'Text', text: /in 2h 40m|in 2h 39m/, in: 'block' })).toBeDefined()
   await clock.advance(10 * 60_000)
-  expect(await ui.find({ type: 'Text', text: /in 2h 30m|in 2h 29m/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /in 2h 30m|in 2h 29m/, in: 'block' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -128,8 +113,8 @@ test('it uses a reading another session has just stored', async ($, on) => {
   })
   await $.session.start(start)
   await clock.advance(1)
-  const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: '62%' })).toBeDefined()
+  const ui = await $.ui.mount(BLOCK)
+  expect(await ui.find({ type: 'Text', text: '62%', in: 'block' })).toBeDefined()
   expect(app.calls).toBe(0)
   await ui.unmount()
 })
@@ -140,15 +125,15 @@ test('a failed refresh keeps the numbers, shows their age and recovers', async (
   await clock.advance(1)
   app.isDown = true
   await clock.advance(6 * 60_000)
-  const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: '34%' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /updated \dm ago/ })).toBeDefined()
+  const ui = await $.ui.mount(BLOCK)
+  expect(await ui.find({ type: 'Text', text: '34%', in: 'block' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /updated \dm ago/, in: 'block' })).toBeDefined()
 
   app.isDown = false
   app.five = 70
   await clock.advance(11 * 60_000)
-  expect(await ui.find({ type: 'Text', text: '70%' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /updated/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: '70%', in: 'block' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /updated/, in: 'block' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -162,24 +147,11 @@ test('a measurement that only moved the context does not bring old limits back',
       rateLimits: [{ kind: 'five_hour', percentUsed, resetsAt: RESET }],
       changed,
     } as never)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(BLOCK)
   await measure(['context'], 12)
-  expect(await ui.find({ type: 'Text', text: '34%' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '34%', in: 'block' })).toBeDefined()
   await measure(['rateLimits'], 36)
-  expect(await ui.find({ type: 'Text', text: '36%' })).toBeDefined()
-  await ui.unmount()
-})
-
-test('the button minimizes the panel to one line and back', async ($, on) => {
-  const { clock } = world(on)
-  await $.session.start(start)
-  await clock.advance(1)
-  const ui = await $.ui.mount(PANE)
-  await ui.press({ key: 'minimize' })
-  expect(await ui.find({ type: 'Text', text: '5h 34% · 7d 87% · Fable 40%' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /Resets/ })).toBeUndefined()
-  await ui.press({ key: 'minimize' })
-  expect(await ui.find({ type: 'Text', text: /Resets/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '36%', in: 'block' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -194,55 +166,84 @@ test('the line goes to the status bar and no tab opens in the desktop app', asyn
   expect(app.line).toBe('5h 51% · 7d 87% · Fable 40%')
 })
 
-test('a click on the header of the floating block minimizes it and back', async ($, on) => {
+/** Spots of the full block in `BLOCK`'s 120 × 14 cells: its first row, from the right. */
+const SPOT = { close: { x: 118, y: 4 }, minimize: { x: 115, y: 4 }, header: { x: 90, y: 4 } }
+/** The same on the minimized block. */
+const LOW = { close: { x: 118, y: 13 }, minimize: { x: 115, y: 13 }, header: { x: 100, y: 13 } }
+
+type Mounted = {
+  find: (query: never) => Promise<unknown>
+  pointer: (event: never) => Promise<void>
+}
+const point = (ui: Mounted, type: string, at: { x: number; y: number }, button: string | undefined = 'left') =>
+  ui.pointer({ type, ...at, ...(button && { button }), in: 'block' } as never)
+const click = async (ui: Mounted, at: { x: number; y: number }) => {
+  await point(ui, 'down', at)
+  await point(ui, 'up', at)
+}
+/** Where the block is drawn now. */
+const placeOf = async (ui: Mounted) => {
+  const frame = (await ui.find({ key: 'frame', in: 'block' } as never)) as { props: Record<string, number> }
+  return { fromRight: frame.props.right, up: frame.props.bottom }
+}
+
+test('a click on the arrow or the header minimizes the block and back', async ($, on) => {
   const { clock } = world(on)
   await $.session.start(start)
   await clock.advance(1)
   const ui = await $.ui.mount(BLOCK)
-  const click = async () => {
-    await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'header' })
-    await ui.pointer({ type: 'up', x: 1, y: 0, button: 'left', in: 'header' })
+  for (const spot of ['minimize', 'header'] as const) {
+    expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeDefined()
+    await click(ui, SPOT[spot])
+    expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: '5h 34% · 7d 87% · Fable 40%', in: 'block' })).toBeDefined()
+    await click(ui, LOW[spot])
   }
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeDefined()
-  await click()
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: '5h 34% · 7d 87% · Fable 40%', in: 'header' })).toBeDefined()
-  await click()
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeDefined()
   await ui.unmount()
 })
 
-test('no click on the minimize row closes the block, wherever it lands', async ($, on) => {
+test('a click below the header does nothing', async ($, on) => {
   const { clock } = world(on)
   await $.session.start(start)
   await clock.advance(1)
   const ui = await $.ui.mount(BLOCK)
-  // First as the app may report it before it has measured the row, then measured.
-  for (const columns of [0, 36]) {
-    if (columns > 0) await ui.resize({ columns, rows: 1, in: 'header' })
-    for (const x of [0, 20, 33, 34, 35]) {
-      await ui.pointer({ type: 'down', x, y: 0, button: 'left', in: 'header' })
-      await ui.pointer({ type: 'up', x, y: 0, button: 'left', in: 'header' })
-      expect(await ui.find({ key: 'header' })).toBeDefined()
-    }
-  }
+  await click(ui, { x: 118, y: 8 })
+  await click(ui, { x: 90, y: 8 })
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeDefined()
   await ui.unmount()
 })
 
-test('the X closes the floating block, a new session keeps it closed, the command shows it', async ($, on) => {
+test('the control under the pointer lights up', async ($, on) => {
+  const { clock } = world(on)
+  await $.session.start(start)
+  await clock.advance(1)
+  const ui = await $.ui.mount(BLOCK)
+  const colorOf = async (text: string) =>
+    ((await ui.find({ type: 'Text', text, in: 'block' })) as { props: { color?: string } }).props.color
+  for (const [spot, text] of [['close', '×'], ['minimize', '▾'], ['header', '⋮⋮']] as const) {
+    await point(ui, 'move', SPOT[spot], undefined)
+    expect(await colorOf(text)).toBe('inverseText')
+  }
+  expect(await colorOf('×')).toBe('text')
+  await point(ui, 'leave', SPOT.header, undefined)
+  expect(await colorOf('⋮⋮')).toBe('text')
+  await ui.unmount()
+})
+
+test('the X closes the block, a new session keeps it closed, the command shows it', async ($, on) => {
   const { app, clock } = world(on)
   await $.session.start(start)
   await clock.advance(1)
   const ui = await $.ui.mount(BLOCK)
-  await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'close' })
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
-  expect(await ui.find({ key: 'header' })).toBeUndefined()
+  await click(ui, SPOT.close)
+  expect(await ui.find({ key: 'block' })).toBeUndefined()
   expect(app.line).toBe('5h 34% · 7d 87% · Fable 40%')
   await $.session.start(start)
   await clock.advance(1)
-  expect(await ui.find({ key: 'header' })).toBeUndefined()
+  expect(await ui.find({ key: 'block' })).toBeUndefined()
   await $.command.run({ command: 'usage-panel', args: '' } as never)
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -268,21 +269,21 @@ test('a chat that is already open follows minimizing and closing in another chat
   await $.session.start(start)
   await clock.advance(1)
   const ui = await $.ui.mount(BLOCK)
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeDefined()
 
   values.minimized = true
   await clock.advance(1_000)
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
-  expect(await ui.find({ key: 'header' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeUndefined()
+  expect(await ui.find({ key: 'block' })).toBeDefined()
 
   values.closed = true
   await clock.advance(1_000)
-  expect(await ui.find({ key: 'header' })).toBeUndefined()
+  expect(await ui.find({ key: 'block' })).toBeUndefined()
 
   values.closed = false
   values.minimized = false
   await clock.advance(1_000)
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -297,52 +298,46 @@ test('a click made while the shared state is being read is kept', async ($, on) 
     release = resolve
   })
   await clock.advance(1_000)
-  await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'header' })
-  await ui.pointer({ type: 'up', x: 1, y: 0, button: 'left', in: 'header' })
+  await click(ui, SPOT.minimize)
   release()
   gate.wait = undefined
   await clock.advance(1)
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeUndefined()
   await ui.unmount()
 })
 
-/** The offsets of the floating box, whatever else the tree holds. */
-const placeOf = async (ui: { find: (query: never) => Promise<unknown> }) => {
-  const header = (await ui.find({ key: 'header' } as never)) as { props: { props: Record<string, number> } }
-  const { fromRight, up, maxRight, maxUp } = header.props.props
-  return { fromRight, up, maxRight, maxUp }
-}
-
-test('dragging the header moves the block, keeps it open and is kept for other sessions', async ($, on) => {
+test('the block follows the pointer without waiting for the hooks module, then is stored', async ($, on) => {
   const { clock } = world(on, null)
   const { values } = sharedStore(on)
   await $.session.start(start)
   await clock.advance(1)
   const ui = await $.ui.mount(BLOCK)
-  const { maxRight } = await placeOf(ui)
-  expect(maxRight).toBe(82)
+  expect(await placeOf(ui)).toEqual({ fromRight: 0, up: 0 })
 
-  await ui.pointer({ type: 'down', x: 30, y: 0, button: 'left', in: 'header' })
-  await ui.pointer({ type: 'move', x: 10, y: 0, button: 'left', in: 'header' })
-  expect((await placeOf(ui)).fromRight).toBe(20)
-  // Another look at the shared state must not put the block back while it is held.
+  await point(ui, 'down', { x: 90, y: 4 })
+  for (const x of [80, 70, 60]) {
+    await point(ui, 'move', { x, y: 4 })
+    expect(await placeOf(ui)).toEqual({ fromRight: 90 - x, up: 0 })
+  }
+  // Nothing is sent while it moves, and another look at the shared state does not put it back.
   await clock.advance(2_000)
-  expect((await placeOf(ui)).fromRight).toBe(20)
-  // The row has moved with the block: the pointer is over the same spot of it again.
-  await ui.pointer({ type: 'up', x: 30, y: 0, button: 'left', in: 'header' })
-  expect((await placeOf(ui)).fromRight).toBe(20)
-  expect(values.position).toEqual({ side: 'right', gap: 20, up: 0 })
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeDefined()
+  expect(values.position).toBeUndefined()
+  expect((await placeOf(ui)).fromRight).toBe(30)
+  await point(ui, 'up', { x: 60, y: 4 })
+  expect((await placeOf(ui)).fromRight).toBe(30)
+  expect(values.position).toEqual({ side: 'right', gap: 30, up: 0 })
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeDefined()
 
-  await ui.pointer({ type: 'down', x: 30, y: 0, button: 'left', in: 'header' })
-  await ui.pointer({ type: 'move', x: -200, y: 0, button: 'left', in: 'header' })
-  await ui.pointer({ type: 'up', x: 28, y: 0, button: 'left', in: 'header' })
+  await point(ui, 'down', { x: 60, y: 4 })
+  await point(ui, 'move', { x: -200, y: 4 })
+  await point(ui, 'up', { x: -200, y: 4 })
   expect((await placeOf(ui)).fromRight).toBe(82)
   expect(values.position).toEqual({ side: 'left', gap: 0, up: 0 })
 
+  // A later choice in another chat wins.
   values.position = { side: 'right', gap: 7, up: 1 }
   await clock.advance(1_000)
-  expect(await placeOf(ui)).toMatchObject({ fromRight: 7, up: 1 })
+  expect(await placeOf(ui)).toEqual({ fromRight: 7, up: 1 })
   await ui.unmount()
 })
 
@@ -353,9 +348,7 @@ test('the minimized block can go higher than the full one, and comes back down w
   const ui = await $.ui.mount(BLOCK)
   expect((await placeOf(ui)).up).toBe(12)
   await $.command.run({ command: 'usage-panel', args: '' } as never)
-  const full = await placeOf(ui)
-  expect(full.up).toBe(full.maxUp)
-  expect(full.up).toBe(2)
+  expect((await placeOf(ui)).up).toBe(3.25)
   await ui.unmount()
 })
 
@@ -364,19 +357,28 @@ test('a damaged stored position is ignored', async ($, on) => {
   await $.session.start(start)
   await clock.advance(1)
   const ui = await $.ui.mount(BLOCK)
-  expect(await placeOf(ui)).toMatchObject({ fromRight: 0, up: 0 })
+  expect(await placeOf(ui)).toEqual({ fromRight: 0, up: 0 })
   await ui.unmount()
 })
 
-test('the command switches the floating block and opens no tab', async ($, on) => {
-  const { app, clock } = world(on)
+test('the command switches the floating block', async ($, on) => {
+  const { clock } = world(on)
   await $.session.start(start)
   await clock.advance(1)
   const ui = await $.ui.mount(BLOCK)
   await $.command.run({ command: 'usage-panel', args: '' } as never)
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
-  expect(app.opened).toBe(0)
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeUndefined()
   await ui.unmount()
+})
+
+test('the command opens no side panel, even before the app is known to draw', async ($, on) => {
+  const { app, clock } = world(on)
+  app.surfaces = []
+  await $.session.start(start)
+  await $.command.run({ command: 'usage-panel', args: '' } as never)
+  await clock.advance(1)
+  await $.command.run({ command: 'usage-panel', args: '' } as never)
+  expect(app.opened).toBe(0)
 })
 
 test('the floating block is one line where the full one does not fit', async ($, on) => {
@@ -384,8 +386,8 @@ test('the floating block is one line where the full one does not fit', async ($,
   await $.session.start(start)
   await clock.advance(1)
   const ui = await $.ui.mount({ ...BLOCK, props: { ...BLOCK.props, floatRows: 6 } })
-  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /5h 34%/, in: 'header' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable', in: 'block' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /5h 34%/, in: 'block' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -425,8 +427,8 @@ test('the one line marks a number that is no longer current, and only that one',
   await clock.advance(3_600_000)
   await $.session.measure(measured(41))
   expect(app.line).toBe('5h 41% · 7d 87% (1h old) · Fable 40% (1h old)')
-  const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: /does not offer/ })).toBeDefined()
+  const ui = await $.ui.mount(BLOCK)
+  expect(await ui.find({ type: 'Text', text: /does not offer/, in: 'block' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -436,9 +438,9 @@ test('a limit the app stops reporting goes away', async ($, on) => {
   await clock.advance(1)
   app.hasFable = false
   await clock.advance(3 * 60_000)
-  const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: /Fable/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /updated/ })).toBeUndefined()
+  const ui = await $.ui.mount(BLOCK)
+  expect(await ui.find({ type: 'Text', text: /Fable/, in: 'block' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /updated/, in: 'block' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -449,8 +451,8 @@ test('a call that never answers does not stop later ones', async ($, on) => {
   await clock.advance(2 * 60_000)
   app.isHung = false
   await clock.advance(5 * 60_000)
-  const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: '34%' })).toBeDefined()
+  const ui = await $.ui.mount(BLOCK)
+  expect(await ui.find({ type: 'Text', text: '34%', in: 'block' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -465,8 +467,8 @@ test('a reading dated in the future gives way', async ($, on) => {
   const { clock } = world(on, { reading: { listedAt: START + 86_400_000, windows: [stored({ seenAt: START + 86_400_000 })] } })
   await $.session.start(start)
   await clock.advance(90_000)
-  const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: '34%' })).toBeDefined()
+  const ui = await $.ui.mount(BLOCK)
+  expect(await ui.find({ type: 'Text', text: '34%', in: 'block' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -476,9 +478,9 @@ test('damaged stored readings are ignored', async ($, on) => {
   })
   await $.session.start(start)
   await clock.advance(90_000)
-  const ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: '34%' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /NaN/ })).toBeUndefined()
+  const ui = await $.ui.mount(BLOCK)
+  expect(await ui.find({ type: 'Text', text: '34%', in: 'block' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /NaN/, in: 'block' })).toBeUndefined()
   await ui.unmount()
 })
 

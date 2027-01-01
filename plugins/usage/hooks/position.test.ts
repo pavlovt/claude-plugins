@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { keepInside, readDrag, readPosition, toPlace, toPosition } from './position'
+import { keepInside, readChoices, readPosition, toPlace, toPosition } from './position'
 
 const LIMITS = { maxRight: 80, maxUp: 11 }
 
@@ -25,7 +25,7 @@ describe('position', () => {
   test('damaged values are refused', () => {
     for (const value of [null, 'left', {}, { side: 'top', gap: 0, up: 0 }, { side: 'left', gap: -1, up: 0 }])
       expect(readPosition(value)).toBeUndefined()
-    for (const value of ['toggle', { type: 'move' }, { type: 'drop', fromRight: NaN, up: 0, ...LIMITS }])
-      expect(readDrag(value)).toBeUndefined()
+    for (const value of ['toggle', null, {}, { position: { side: 'top' } }, { isClosed: 'yes' }])
+      expect(readChoices(value)).toBeUndefined()
   })
 })

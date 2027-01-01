@@ -1,9 +1,9 @@
 import { atom, read, update } from 'claude-code'
-import type { ClientElements, EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import type { Position, Reading, UsageWindow } from '../types'
-import { keepInside, readDrag, readPosition, toPlace, toPosition } from './position'
-import type { Place } from './position'
+import type { BlockProps } from './block'
+import { isSamePosition, readChoices, readPosition } from './position'
 import {
   ageText,
   fromRateLimits,
@@ -25,11 +25,8 @@ const clock = atom({ plugin: 'Usage', key: 'now' } as const, 0)
 const isMinimized = atom({ plugin: 'Usage', key: 'isMinimized' } as const, false)
 const isClosed = atom({ plugin: 'Usage', key: 'isClosed' } as const, false)
 const position = atom({ plugin: 'Usage', key: 'position' } as const, CORNER, { shape: 'position-1' })
-// Where the block is while it is dragged. Not stored: other chats move it once it is dropped.
-const dragged = atom({ plugin: 'Usage', key: 'dragged' } as const, null, { shape: 'dragged-1' })
 const problem = atom({ plugin: 'Usage', key: 'problem' } as const, '')
 
-const PANE = 'usage'
 const COMMAND = 'usage-panel'
 
 const TICK_MS = 15_000
@@ -50,18 +47,8 @@ const MINIMIZED = 'minimized'
 const CLOSED = 'closed'
 const POSITION = 'position'
 
-// The floating block, in character cells. The app gives a floating box 14 rows at most.
-const BLOCK_COLUMNS = 38
-// Around the text of the one-line form: border, padding, the grip, the arrow and the ×.
-const SMALL_EXTRA_COLUMNS = 13
-const SMALL_ROWS = 2
+// Narrower than this, in character cells, not even the one line is of use.
 const MIN_COLUMNS = 20
-const FRAME_ROWS = 3
-const WINDOW_ROWS = 3
-const TROUBLE_ROWS = 2
-
-// The desktop app has the floating block instead: there a pane is a tab of the side panel.
-const openPanel = ($: EngineInterface) => $.ui.open({ id: PANE, title: 'Usage' })
 
 let choices = 0
 let isFollowing = false
@@ -101,10 +88,7 @@ const followChoices = async ($: EngineInterface) => {
     if (choices !== before) return
     if ((await read($, isMinimized)) !== wasMinimized) await update($, isMinimized, () => wasMinimized)
     if ((await read($, isClosed)) !== wasClosed) await update($, isClosed, () => wasClosed)
-    const at = await read($, position)
-    if (at.side !== wasAt.side || at.gap !== wasAt.gap || at.up !== wasAt.up) {
-      await update($, position, () => wasAt)
-    }
+    if (!isSamePosition(await read($, position), wasAt)) await update($, position, () => wasAt)
   } finally {
     isFollowing = false
   }
@@ -200,7 +184,7 @@ const prepare = async ($: EngineInterface) => {
   await followChoices($)
   await $.command.register({
     name: COMMAND,
-    description: 'Show the usage panel, or switch it between full and one line',
+    description: 'Show the usage block, or switch it between full and one line',
   })
 }
 
@@ -213,32 +197,11 @@ const inBackground = ($: EngineInterface, work: Promise<unknown>) => {
   work.catch(error => $.ui.log(`usage: ${String(error)}`))
 }
 
-type Drawing = Pick<ClientElements, 'Box' | 'Text'>
-
-const windowRows = ({ Box, Text }: Drawing, list: UsageWindow[], now: number, isTerminal: boolean) => {
-  const barHeight = isTerminal ? 1 : 0.3
-  return list.map(w => {
-    const percent = hasReset(w, now) ? 0 : Math.max(0, Math.min(100, Math.round(w.percent)))
-    return (
-      <Box flexDirection="column" gap="xs">
-        <Box flexDirection="row" justifyContent="space-between">
-          <Text color="text">{w.label}</Text>
-          <Text color="text">{percentText(w, now)}</Text>
-        </Box>
-        <Box
-          width="100%"
-          height={barHeight}
-          backgroundColor={isTerminal ? 'userMessageBackground' : 'promptBorder'}
-        >
-          {percent > 0 && (
-            <Box width={`${percent}%`} height={barHeight} backgroundColor={level(percent)} />
-          )}
-        </Box>
-        <Text dimColor>{detail(w, now)}</Text>
-      </Box>
-    )
+const blockRows = (list: UsageWindow[], now: number): BlockProps['rows'] =>
+  list.map(w => {
+    const fill = hasReset(w, now) ? 0 : Math.max(0, Math.min(100, Math.round(w.percent)))
+    return { label: w.label, percent: percentText(w, now), fill, color: level(fill), detail: detail(w, now) }
   })
-}
 
 export const register: Register = on => {
   on('session.start', ($, e, next) => {
@@ -248,7 +211,6 @@ export const register: Register = on => {
     inBackground($, tick($))
     followTimer?.cancel()
     followTimer = $.clock.every(FOLLOW_MS, () => inBackground($, followChoices($)))
-    if (e.surface === 'terminal') inBackground($, openPanel($))
     inBackground($, prepare($))
     return next(e)
   })
@@ -265,122 +227,55 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: COMMAND }, async $ => {
-    const hasBlock = (await $.session.surfaces()).includes('desktop')
-    if (hasBlock && (await read($, isClosed))) {
+    if (await read($, isClosed)) {
       await setClosed($, false)
-      return { text: 'Usage panel opened.' }
-    }
-    const isOpen = hasBlock || (await $.ui.panes()).some(pane => pane.id === PANE)
-    if (!isOpen) {
-      await openPanel($)
-      return { text: 'Usage panel opened.' }
+      return { text: 'Usage block opened.' }
     }
     const value = !(await read($, isMinimized))
     await setMinimized($, value)
-    return { text: value ? 'Usage panel minimized.' : 'Usage panel expanded.' }
-  })
-
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Button, Text } = $.ui.resolve(e)
-    const list = (await read($, reading)).windows
-    const now = await read($, clock)
-    const isSmall = await read($, isMinimized)
-    const trouble = await read($, problem)
-    const isTerminal = e.surface === 'terminal'
-    const isStale = list.length === 0 || list.some(w => ageText(w, now) !== '')
-
-    return (
-      <Box flexDirection="column" gap={isSmall ? 'xs' : 'md'}>
-        <Box flexDirection="row" justifyContent="space-between">
-          <Text color="text" bold={!isSmall}>
-            {isSmall ? lineText(list, now) : 'Usage'}
-          </Text>
-          <Button
-            key="minimize"
-            label={isSmall ? '▸' : '▾'}
-            plain
-            onPress={() => setMinimized($, !isSmall)}
-          />
-        </Box>
-        {!isSmall && windowRows({ Box, Text }, list, now, isTerminal)}
-        {list.length === 0 && trouble === '' && <Text dimColor>Reading the usage…</Text>}
-        {isStale && trouble !== '' && <Text dimColor>{trouble}</Text>}
-      </Box>
-    )
+    return { text: value ? 'Usage block minimized.' : 'Usage block expanded.' }
   })
 
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     const { maxColumns, floatColumns, floatRows } = e.props
     if (e.surface !== 'desktop' || floatColumns < MIN_COLUMNS) return next(e)
     if (await read($, isClosed)) return next(e)
-    const { Box, Client, Text } = $.ui.resolve(e)
+    const { Box, Client } = $.ui.resolve(e)
     const list = (await read($, reading)).windows
     const now = await read($, clock)
-    const trouble = await read($, problem)
     const isStale = list.length === 0 || list.some(w => ageText(w, now) !== '')
-    const hasTrouble = isStale && trouble !== ''
-    const rows = FRAME_ROWS + list.length * WINDOW_ROWS + (hasTrouble ? TROUBLE_ROWS : 0)
-    const canGrow = floatColumns >= BLOCK_COLUMNS && floatRows >= rows
-    const isSmall = !canGrow || (await read($, isMinimized))
-    const text = isSmall ? lineText(list, now) || 'Usage' : 'Usage'
-    const columns = isSmall ? Math.min(floatColumns, text.length + SMALL_EXTRA_COLUMNS) : BLOCK_COLUMNS
-    const limits = {
-      maxRight: Math.max(0, floatColumns - columns),
-      maxUp: Math.max(0, floatRows - (isSmall ? SMALL_ROWS : rows)),
+    const block: BlockProps = {
+      rows: blockRows(list, now),
+      line: lineText(list, now),
+      note: isStale ? await read($, problem) : '',
+      columns: floatColumns,
+      height: floatRows,
+      position: await read($, position),
+      isMinimized: await read($, isMinimized),
     }
-    const held: Place | null = await read($, dragged)
-    const place = held ? keepInside(held, limits) : toPlace(await read($, position), limits)
-    const header = { text, icon: canGrow ? (isSmall ? '▸' : '▾') : '', ...place, ...limits }
 
-    // The cell itself takes no room, and stands at the message box's right edge. The chat's right
-    // edge is `maxColumns` further, and the block's place counts from there.
+    // The cell itself takes no room, and stands at the message box's right edge; the chat's right
+    // edge is `maxColumns` further. The floating box is the whole area the block may move in. The
+    // app shows what is under its blank parts and lets the pointer through them.
     return (
       <Box width={0}>
-        <Box
-          position="absolute"
-          anchor="above"
-          right={place.fromRight - maxColumns}
-          bottom={place.up}
-          width={columns}
-          flexDirection="column"
-          borderStyle="round"
-          borderColor="promptBorder"
-          backgroundColor="userMessageBackground"
-        >
-          <Box flexDirection="row" backgroundColor="selectionBg">
-            <Client key="header" module="./header.tsx" props={header} flexGrow={1} />
-            <Client key="close" module="./close.tsx" props={null} />
-          </Box>
-          {!isSmall && (
-            <Box flexDirection="column" gap="xs" paddingX={1}>
-              {windowRows({ Box, Text }, list, now, false)}
-              {hasTrouble && <Text dimColor>{trouble}</Text>}
-            </Box>
-          )}
+        <Box position="absolute" anchor="above" right={-maxColumns} width={floatColumns} height={floatRows}>
+          <Client key="block" module="./block.tsx" props={block} width={floatColumns} height={floatRows} />
         </Box>
       </Box>
     )
   })
 
   on('ui.message', async ($, e, next) => {
-    if (e.data === 'close') {
+    const chosen = readChoices(e.data)
+    if (!chosen) return next(e)
+    const { position: at, isMinimized: small, isClosed: closed } = chosen
+    if (at && !isSamePosition(at, await read($, position))) await setPosition($, at)
+    if (small !== undefined && small !== (await read($, isMinimized))) await setMinimized($, small)
+    if (closed && !(await read($, isClosed))) {
       await setClosed($, true)
-      $.ui.toast(`Usage panel closed. Type /${COMMAND} to show it again.`)
-      return {}
+      $.ui.toast(`Usage block closed. Type /${COMMAND} to show it again.`)
     }
-    const drag = readDrag(e.data)
-    if (drag?.type === 'move') {
-      await update($, dragged, () => ({ fromRight: drag.fromRight, up: drag.up }))
-      return {}
-    }
-    if (drag) {
-      // The place first: with the drag over and the old place still set, the block would jump back.
-      await setPosition($, toPosition(drag, drag))
-      await update($, dragged, () => null)
-      return {}
-    }
-    if (e.data !== 'toggle') return next(e)
-    await setMinimized($, !(await read($, isMinimized)))
     return {}
   })
 }

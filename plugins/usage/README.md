@@ -24,7 +24,7 @@ A limit that has passed its reset time shows a dash until a new reading arrives.
 
 Drag the block by its colored header, marked `⋮⋮`. It can go anywhere between the left and the right edge of the conversation, and goes to an edge when dropped near one. The place is kept for new sessions, and chats that are already open follow.
 
-The app lets it go 14 rows above the message box at most. So the minimized block can move up a little and the full one hardly at all, and neither reaches the top of the conversation.
+The app lets it go 14 rows above the message box at most. So the minimized block can move up about 12 rows and the full one about 3, and neither reaches the top of the conversation.
 
 ## Close and minimize
 
@@ -32,13 +32,14 @@ Click × at the top right of the block to close it. It stays closed in new sessi
 
 Chats that are already open follow within about a second: move, minimize or close the block in one, and it is the same in all.
 
-Click the rest of the header to minimize the block, or run `/usage-panel`. The minimized block shows one line. In a terminal or VS Code the block is a panel, and `/usage-panel` also opens it if it is closed.
+Click the rest of the header to minimize the block, or run `/usage-panel`. The minimized block shows one line. The control under the pointer lights up, because the app does not let a plugin change the mouse cursor there.
 
 ## Limits
 
 - The block is not in the column with Environment and Connectors. App 20.10192 does not let a plugin draw there.
 - In a narrow window the block covers part of the conversation. Where the full block does not fit, it shows one line.
 - The app hides the block while it asks you something.
+- The block is only in the desktop app. A terminal and VS Code have the line alone.
 - In a terminal session only 5-hour and weekly are updated. Fable needs the desktop app.
 - You need a Claude subscription.
 - Written against Claude Code 2.1.358.

@@ -43,7 +43,11 @@ Publishing on GitHub comes after the trial works.
   seat a plugin there. The small form (`placement: 'widget'`) is behind a switch that Anthropic sets
   from its servers. The `rail` placement is dropped by Claude Code 2.1.358 before the app sees it.
   So the block floats above the message box instead (`BesidePrompt`), and no tab is opened.
-- Only `Box`, `Text` and `Client` may be drawn there, so the minimize control is a clickable row.
+- Only `Box`, `Text` and `Client` may be drawn there, without a mouse cursor or hover styles. One `Client`
+  (`block.tsx`) covers the whole area and draws the block itself: a drag that goes through the hooks
+  module for each step showed seconds late.
+- The side panel tab was removed in 0.6.0 at the user's request. `/usage-panel` opened it whenever the
+  session did not yet list the desktop app among its surfaces.
 - The app cuts the floating layer 14 rows above the message box (`floatRows`), so the block can be
   dragged left and right but not to the top of the chat. No other place for a plugin reaches there.
 - The plugin's name is `Usage` with a capital because the app writes it in front of the line.

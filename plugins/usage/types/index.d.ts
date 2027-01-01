@@ -2,7 +2,7 @@
 export type UsageWindow = {
   /** `five_hour`, `seven_day`, or `seven_day:<model>` in lower case, such as `seven_day:fable`. */
   id: string
-  /** Shown in the panel: `5-hour`, `Weekly`, `Weekly · Fable`. */
+  /** Shown in the block: `5-hour`, `Weekly`, `Weekly · Fable`. */
   label: string
   /** Shown in the one-line form: `5h`, `7d`, `Fable`. */
   short: string
@@ -30,6 +30,13 @@ export type Position = {
   up: number
 }
 
+/** What the person chose for the block. All chats share it. */
+export type Choices = {
+  position: Position
+  isMinimized: boolean
+  isClosed: boolean
+}
+
 declare module 'claude-code' {
   interface PluginState {
     Usage: {
@@ -38,7 +45,6 @@ declare module 'claude-code' {
       isMinimized: boolean
       isClosed: boolean
       position: Shaped<Position>
-      dragged: Shaped<{ fromRight: number; up: number } | null>
       problem: string
     }
   }
