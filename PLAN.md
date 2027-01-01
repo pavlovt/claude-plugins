@@ -44,6 +44,8 @@ Publishing on GitHub comes after the trial works.
   from its servers. The `rail` placement is dropped by Claude Code 2.1.358 before the app sees it.
   So the block floats above the message box instead (`BesidePrompt`), and no tab is opened.
 - Only `Box`, `Text` and `Client` may be drawn there, so the minimize control is a clickable row.
+- The app cuts the floating layer 14 rows above the message box (`floatRows`), so the block can be
+  dragged left and right but not to the top of the chat. No other place for a plugin reaches there.
 - The plugin's name is `Usage` with a capital because the app writes it in front of the line.
 - The line is now the status line under the message box. The app draws it gray and the color cannot
   be set. A white line beside the message box (0.3.0) was tried and dropped: the user prefers this spot.

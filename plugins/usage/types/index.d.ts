@@ -21,6 +21,15 @@ export type Reading = {
   windows: UsageWindow[]
 }
 
+/** Where the floating block was dropped, in character cells. */
+export type Position = {
+  /** The side of the chat that `gap` counts from. */
+  side: 'left' | 'right'
+  gap: number
+  /** Rows above the lowest place. */
+  up: number
+}
+
 declare module 'claude-code' {
   interface PluginState {
     Usage: {
@@ -28,6 +37,8 @@ declare module 'claude-code' {
       now: number
       isMinimized: boolean
       isClosed: boolean
+      position: Shaped<Position>
+      dragged: Shaped<{ fromRight: number; up: number } | null>
       problem: string
     }
   }

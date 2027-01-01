@@ -7,7 +7,7 @@ This is an unofficial plugin. It is not made by Anthropic.
 ## What it shows
 
 - 5-hour, weekly and weekly Fable usage. Only limits that the app reports for your plan are shown, so without a Fable limit there is no Fable row.
-- A small block with a bar, a percentage and the reset time for each. In the desktop app it floats at the bottom right of the conversation, above the message box.
+- A small block with a bar, a percentage and the reset time for each. In the desktop app it floats above the message box, at the right until you move it.
 - One line in the bar under the message box, for example `Usage 5h 12% · 7d 40% · Fable 8%`. Claude Code sets its color.
 
 A limit that has passed its reset time shows a dash until a new reading arrives. A number more than 3 minutes old is marked with its age, in the block and in the line, for example `Fable 8% (2h old)`.
@@ -20,13 +20,19 @@ A limit that has passed its reset time shows a dash until a new reading arrives.
 - Sessions share the reading, so many open sessions do not each ask.
 - Refreshing makes no model request and uses no tokens.
 
+## Move
+
+Drag the block by its colored header, marked `⋮⋮`. It can go anywhere between the left and the right edge of the conversation, and goes to an edge when dropped near one. The place is kept for new sessions, and chats that are already open follow.
+
+The app lets it go 14 rows above the message box at most. So the minimized block can move up a little and the full one hardly at all, and neither reaches the top of the conversation.
+
 ## Close and minimize
 
 Click × at the top right of the block to close it. It stays closed in new sessions too, until you run `/usage-panel`. The line under the message box stays.
 
-Chats that are already open follow within about a second: minimize or close the block in one, and it is the same in all.
+Chats that are already open follow within about a second: move, minimize or close the block in one, and it is the same in all.
 
-Click the rest of the top row to minimize the block, or run `/usage-panel`. The minimized block shows one line. In a terminal or VS Code the block is a panel, and `/usage-panel` also opens it if it is closed.
+Click the rest of the header to minimize the block, or run `/usage-panel`. The minimized block shows one line. In a terminal or VS Code the block is a panel, and `/usage-panel` also opens it if it is closed.
 
 ## Limits
 
