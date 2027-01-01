@@ -23,7 +23,7 @@ export type Reading = {
 
 declare module 'claude-code' {
   interface PluginState {
-    usage: {
+    Usage: {
       reading: Shaped<Reading>
       now: number
       isMinimized: boolean

@@ -4,7 +4,7 @@ Plugins for Claude Code.
 
 | Plugin | What it does |
 |---|---|
-| [usage](plugins/usage) | Shows plan usage (5-hour, weekly, weekly Fable) in a panel and in one line. |
+| [Usage](plugins/usage) | Shows plan usage (5-hour, weekly, weekly Fable) in a small block and in one line. |
 
 Each plugin is installed separately.
 
@@ -20,7 +20,7 @@ Desktop app:
 Terminal:
 
 ```
-claude plugin install usage --marketplace pavlovt/claude-plugins
+claude plugin install Usage --marketplace pavlovt/claude-plugins
 ```
 
 ## License

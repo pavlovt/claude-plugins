@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { ClientElements, EngineInterface, Register } from 'claude-code'
 
 import type { Reading, UsageWindow } from '../types'
 import {
@@ -17,10 +17,10 @@ import {
 
 const NOTHING: Reading = { listedAt: 0, windows: [] }
 
-const reading = atom({ plugin: 'usage', key: 'reading' } as const, NOTHING, { shape: 'reading-1' })
-const clock = atom({ plugin: 'usage', key: 'now' } as const, 0)
-const isMinimized = atom({ plugin: 'usage', key: 'isMinimized' } as const, false)
-const problem = atom({ plugin: 'usage', key: 'problem' } as const, '')
+const reading = atom({ plugin: 'Usage', key: 'reading' } as const, NOTHING, { shape: 'reading-1' })
+const clock = atom({ plugin: 'Usage', key: 'now' } as const, 0)
+const isMinimized = atom({ plugin: 'Usage', key: 'isMinimized' } as const, false)
+const problem = atom({ plugin: 'Usage', key: 'problem' } as const, '')
 
 const PANE = 'usage'
 const COMMAND = 'usage-panel'
@@ -39,17 +39,22 @@ const READING = 'reading'
 const ATTEMPT = 'attempt'
 const MINIMIZED = 'minimized'
 
-// Where the desktop app has it, a widget sits in the column with Environment and Connectors.
-// Until it does, the same request opens a tab of the side panel.
-const openPanel = ($: EngineInterface) =>
-  $.ui.open({ id: PANE, title: 'Usage', placement: 'widget' })
+// The floating block, in character cells. The app gives a floating box 14 rows at most.
+const BLOCK_COLUMNS = 38
+const MIN_COLUMNS = 20
+const FRAME_ROWS = 3
+const WINDOW_ROWS = 3
+const TROUBLE_ROWS = 2
+
+// The desktop app has the floating block instead: there a pane is a tab of the side panel.
+const openPanel = ($: EngineInterface) => $.ui.open({ id: PANE, title: 'Usage' })
 
 const setMinimized = async ($: EngineInterface, value: boolean) => {
   await update($, isMinimized, () => value)
   await $.store.set(MINIMIZED, value)
 }
 
-/** The app writes the plugin's name, `usage`, in front of this. */
+/** The app writes the plugin's name in front of this, which is why the name has a capital. */
 const showLine = async ($: EngineInterface, now: number) => {
   $.ui.status(lineText((await read($, reading)).windows, now))
 }
@@ -152,13 +157,40 @@ const inBackground = ($: EngineInterface, work: Promise<unknown>) => {
   work.catch(error => $.ui.log(`usage: ${String(error)}`))
 }
 
+type Drawing = Pick<ClientElements, 'Box' | 'Text'>
+
+const windowRows = ({ Box, Text }: Drawing, list: UsageWindow[], now: number, isTerminal: boolean) => {
+  const barHeight = isTerminal ? 1 : 0.3
+  return list.map(w => {
+    const percent = hasReset(w, now) ? 0 : Math.max(0, Math.min(100, Math.round(w.percent)))
+    return (
+      <Box flexDirection="column" gap="xs">
+        <Box flexDirection="row" justifyContent="space-between">
+          <Text color="text">{w.label}</Text>
+          <Text color="text">{percentText(w, now)}</Text>
+        </Box>
+        <Box
+          width="100%"
+          height={barHeight}
+          backgroundColor={isTerminal ? 'userMessageBackground' : 'promptBorder'}
+        >
+          {percent > 0 && (
+            <Box width={`${percent}%`} height={barHeight} backgroundColor={level(percent)} />
+          )}
+        </Box>
+        <Text dimColor>{detail(w, now)}</Text>
+      </Box>
+    )
+  })
+}
+
 export const register: Register = on => {
   on('session.start', ($, e, next) => {
     // First, and waiting for nothing: whatever else fails, the numbers stay current.
     timer?.cancel()
     timer = $.clock.every(TICK_MS, () => inBackground($, tick($)))
     inBackground($, tick($))
-    inBackground($, openPanel($))
+    if (e.surface === 'terminal') inBackground($, openPanel($))
     inBackground($, prepare($))
     return next(e)
   })
@@ -175,7 +207,8 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: COMMAND }, async $ => {
-    const isOpen = (await $.ui.panes()).some(pane => pane.id === PANE)
+    const hasBlock = (await $.session.surfaces()).includes('desktop')
+    const isOpen = hasBlock || (await $.ui.panes()).some(pane => pane.id === PANE)
     if (!isOpen) {
       await openPanel($)
       return { text: 'Usage panel opened.' }
@@ -192,7 +225,6 @@ export const register: Register = on => {
     const isSmall = await read($, isMinimized)
     const trouble = await read($, problem)
     const isTerminal = e.surface === 'terminal'
-    const barHeight = isTerminal ? 1 : 0.3
     const isStale = list.length === 0 || list.some(w => ageText(w, now) !== '')
 
     return (
@@ -208,31 +240,58 @@ export const register: Register = on => {
             onPress={() => setMinimized($, !isSmall)}
           />
         </Box>
-        {!isSmall &&
-          list.map(w => {
-            const percent = hasReset(w, now) ? 0 : Math.max(0, Math.min(100, Math.round(w.percent)))
-            return (
-              <Box flexDirection="column" gap="xs">
-                <Box flexDirection="row" justifyContent="space-between">
-                  <Text color="text">{w.label}</Text>
-                  <Text color="text">{percentText(w, now)}</Text>
-                </Box>
-                <Box
-                  width="100%"
-                  height={barHeight}
-                  backgroundColor={isTerminal ? 'userMessageBackground' : 'promptBorder'}
-                >
-                  {percent > 0 && (
-                    <Box width={`${percent}%`} height={barHeight} backgroundColor={level(percent)} />
-                  )}
-                </Box>
-                <Text dimColor>{detail(w, now)}</Text>
-              </Box>
-            )
-          })}
+        {!isSmall && windowRows({ Box, Text }, list, now, isTerminal)}
         {list.length === 0 && trouble === '' && <Text dimColor>Reading the usage…</Text>}
         {isStale && trouble !== '' && <Text dimColor>{trouble}</Text>}
       </Box>
     )
+  })
+
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    const { maxColumns, floatColumns, floatRows } = e.props
+    if (e.surface !== 'desktop' || floatColumns < MIN_COLUMNS) return next(e)
+    const { Box, Client, Text } = $.ui.resolve(e)
+    const list = (await read($, reading)).windows
+    const now = await read($, clock)
+    const trouble = await read($, problem)
+    const isStale = list.length === 0 || list.some(w => ageText(w, now) !== '')
+    const hasTrouble = isStale && trouble !== ''
+    const rows = FRAME_ROWS + list.length * WINDOW_ROWS + (hasTrouble ? TROUBLE_ROWS : 0)
+    const canGrow = floatColumns >= BLOCK_COLUMNS && floatRows >= rows
+    const isSmall = !canGrow || (await read($, isMinimized))
+    const header = {
+      text: isSmall ? lineText(list, now) || 'Usage' : 'Usage',
+      icon: canGrow ? (isSmall ? '▸' : '▾') : '',
+      isTitle: !isSmall,
+    }
+
+    // The cell itself takes no room. The box ends at the right edge of the free space beside the
+    // message box, and reaches over the conversation only where that space is narrower than it.
+    return (
+      <Box width={0}>
+        <Box
+          position="absolute"
+          anchor="above"
+          right={-maxColumns}
+          width={isSmall ? undefined : BLOCK_COLUMNS}
+          flexDirection="column"
+          gap="xs"
+          paddingX={1}
+          borderStyle="round"
+          borderColor="promptBorder"
+          backgroundColor="userMessageBackground"
+        >
+          <Client key="header" module="./header.tsx" props={header} width={isSmall ? undefined : '100%'} />
+          {!isSmall && windowRows({ Box, Text }, list, now, false)}
+          {!isSmall && hasTrouble && <Text dimColor>{trouble}</Text>}
+        </Box>
+      </Box>
+    )
+  })
+
+  on('ui.message', async ($, e, next) => {
+    if (e.data !== 'toggle') return next(e)
+    await setMinimized($, !(await read($, isMinimized)))
+    return {}
   })
 }

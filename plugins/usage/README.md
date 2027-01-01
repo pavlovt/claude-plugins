@@ -1,4 +1,4 @@
-# usage
+# Usage
 
 Shows how much of your plan you have used.
 
@@ -7,10 +7,10 @@ This is an unofficial plugin. It is not made by Anthropic.
 ## What it shows
 
 - 5-hour, weekly and weekly Fable usage.
-- A panel with a bar, a percentage and the reset time for each.
-- One line in the bar under the message box, for example `usage 5h 12% · 7d 40% · Fable 8%`. Claude Code sets its color.
+- A small block with a bar, a percentage and the reset time for each. In the desktop app it floats at the bottom right of the conversation, above the message box.
+- One line in the bar under the message box, for example `Usage 5h 12% · 7d 40% · Fable 8%`. Claude Code sets its color.
 
-A limit that has passed its reset time shows a dash until a new reading arrives. A number more than 3 minutes old is marked with its age, in the panel and in the line, for example `Fable 8% (2h old)`.
+A limit that has passed its reset time shows a dash until a new reading arrives. A number more than 3 minutes old is marked with its age, in the block and in the line, for example `Fable 8% (2h old)`.
 
 ## How it refreshes
 
@@ -22,11 +22,13 @@ A limit that has passed its reset time shows a dash until a new reading arrives.
 
 ## Minimize
 
-Click the button at the top of the panel, or run `/usage-panel`. The minimized panel shows one line. `/usage-panel` also opens the panel if it is closed.
+Click the top row of the block, or run `/usage-panel`. The minimized block shows one line. In a terminal or VS Code the block is a panel, and `/usage-panel` also opens it if it is closed.
 
 ## Limits
 
-- The app decides where the panel sits. The plugin asks for the small form in the right column; app 20.10192 opens it as a tab of the side panel instead.
+- The block is not in the column with Environment and Connectors. App 20.10192 does not let a plugin draw there.
+- In a narrow window the block covers part of the conversation. Where the full block does not fit, it shows one line.
+- The app hides the block while it asks you something.
 - In a terminal session only 5-hour and weekly are updated. Fable needs the desktop app.
 - You need a Claude subscription.
 - Written against Claude Code 2.1.358.

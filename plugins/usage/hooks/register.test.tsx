@@ -5,7 +5,7 @@ const START = Date.parse('2027-01-01T10:00:00.000Z')
 const RESET = '2027-01-01T12:40:00.000Z'
 
 const PANE = {
-  plugin: 'usage',
+  plugin: 'Usage',
   component: 'Pane',
   requestId: 'usage',
   surface: 'desktop',
@@ -14,6 +14,21 @@ const PANE = {
     isFocused: false,
     bodyColumns: 40,
     placement: 'widget',
+    scroll: { offset: 0, bodyRows: 20 },
+    view: {},
+  },
+} as const
+
+const BLOCK = {
+  plugin: 'Usage',
+  component: 'BesidePrompt',
+  surface: 'desktop',
+  props: {
+    maxColumns: 20,
+    floatRows: 14,
+    floatColumns: 120,
+    isWorking: false,
+    bodyColumns: 120,
     scroll: { offset: 0, bodyRows: 20 },
     view: {},
   },
@@ -32,15 +47,16 @@ const answer = (five: number, fable = 40) => ({
 
 /** Stands for the engine and the app; `app.five` is what the app would report now. */
 const world = (on: On, store: Record<string, unknown> | null = {}, isRefused = false) => {
-  const app = { five: 34, calls: 0, isDown: false, isHung: false, hasFable: true, line: '', placement: '' }
+  const app = { five: 34, calls: 0, isDown: false, isHung: false, hasFable: true, line: '', opened: 0 }
   const clock = mock.clock(on, { now: START })
   if (store) mock.store(on, store)
   on('command.register', () => {
     if (isRefused) throw new Error('refused')
     return { value: { command: 'usage-panel' } }
   })
-  on('ui.open', (_, e) => {
-    app.placement = String(e.placement)
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  on('ui.open', () => {
+    app.opened += 1
     return { value: { isPlaced: true } }
   })
   on('ui.status', (_, e) => {
@@ -166,15 +182,51 @@ test('the button minimizes the panel to one line and back', async ($, on) => {
   await ui.unmount()
 })
 
-test('the line goes to the status bar and the panel asks for the small form', async ($, on) => {
+test('the line goes to the status bar and no tab opens in the desktop app', async ($, on) => {
   const { app, clock } = world(on)
   await $.session.start(start)
   await clock.advance(1)
   expect(app.line).toBe('5h 34% · 7d 87% · Fable 40%')
-  expect(app.placement).toBe('widget')
+  expect(app.opened).toBe(0)
   app.five = 51
   await clock.advance(75_000)
   expect(app.line).toBe('5h 51% · 7d 87% · Fable 40%')
+})
+
+test('a click on the header of the floating block minimizes it and back', async ($, on) => {
+  const { clock } = world(on)
+  await $.session.start(start)
+  await clock.advance(1)
+  const ui = await $.ui.mount(BLOCK)
+  const click = () => ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'header' })
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeDefined()
+  await click()
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: '5h 34% · 7d 87% · Fable 40%', in: 'header' })).toBeDefined()
+  await click()
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the command switches the floating block and opens no tab', async ($, on) => {
+  const { app, clock } = world(on)
+  await $.session.start(start)
+  await clock.advance(1)
+  const ui = await $.ui.mount(BLOCK)
+  await $.command.run({ command: 'usage-panel', args: '' } as never)
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
+  expect(app.opened).toBe(0)
+  await ui.unmount()
+})
+
+test('the floating block is one line where the full one does not fit', async ($, on) => {
+  const { clock } = world(on)
+  await $.session.start(start)
+  await clock.advance(1)
+  const ui = await $.ui.mount({ ...BLOCK, props: { ...BLOCK.props, floatRows: 6 } })
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /5h 34%/, in: 'header' })).toBeDefined()
+  await ui.unmount()
 })
 
 const stored = (fields: Record<string, unknown>) => ({

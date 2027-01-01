@@ -5,9 +5,9 @@
   },
   "plugins": [
     {
-      "name": "usage",
+      "name": "Usage",
       "source": "./plugins/usage",
-      "description": "Live plan usage: 5-hour, weekly and weekly Fable, in a panel and in one line"
+      "description": "Live plan usage: 5-hour, weekly and weekly Fable, in a small block and in one line"
     }
   ]
 }

@@ -1,7 +1,7 @@
 # Plan: `usage` plugin, trial
 
-Goal: plan usage (5-hour, weekly, weekly Fable) that is always current, as a block in the desktop
-app's right column and as one line under the message box.
+Goal: plan usage (5-hour, weekly, weekly Fable) that is always current, as a block at the right
+of the desktop app's conversation and as one line under the message box.
 
 ## Why the original goes stale
 
@@ -42,5 +42,7 @@ Publishing on GitHub comes after the trial works.
 - The panel opens as a tab of the side panel, not in the right column. App 20.10192 has two ways to
   seat a plugin there. The small form (`placement: 'widget'`) is behind a switch that Anthropic sets
   from its servers. The `rail` placement is dropped by Claude Code 2.1.358 before the app sees it.
-  The plugin keeps asking for the small form, so it should move there once the app allows it.
+  So the block floats above the message box instead (`BesidePrompt`), and no tab is opened.
+- Only `Box`, `Text` and `Client` may be drawn there, so the minimize control is a clickable row.
+- The plugin's name is `Usage` with a capital because the app writes it in front of the line.
 - The line is now the status line under the message box. Its text color cannot be set.
