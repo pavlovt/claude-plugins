@@ -8,7 +8,7 @@ This is an unofficial plugin. It is not made by Anthropic.
 
 - 5-hour, weekly and weekly Fable usage.
 - A panel with a bar, a percentage and the reset time for each.
-- One line above the message box, for example `usage 5h 12% · 7d 40% · Fable 8%`.
+- One line in the bar under the message box, for example `usage 5h 12% · 7d 40% · Fable 8%`. Claude Code sets its color.
 
 A limit that has passed its reset time shows a dash until a new reading arrives. A number more than 3 minutes old is marked with its age, in the panel and in the line, for example `Fable 8% (2h old)`.
 
@@ -26,7 +26,7 @@ Click the button at the top of the panel, or run `/usage-panel`. The minimized p
 
 ## Limits
 
-- The app decides where the panel sits.
+- The app decides where the panel sits. The plugin asks for the small form in the right column; app 20.10192 opens it as a tab of the side panel instead.
 - In a terminal session only 5-hour and weekly are updated. Fable needs the desktop app.
 - You need a Claude subscription.
 - Written against Claude Code 2.1.358.

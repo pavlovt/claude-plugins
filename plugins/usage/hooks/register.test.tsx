@@ -32,14 +32,21 @@ const answer = (five: number, fable = 40) => ({
 
 /** Stands for the engine and the app; `app.five` is what the app would report now. */
 const world = (on: On, store: Record<string, unknown> | null = {}, isRefused = false) => {
-  const app = { five: 34, calls: 0, isDown: false, isHung: false, hasFable: true }
+  const app = { five: 34, calls: 0, isDown: false, isHung: false, hasFable: true, line: '', placement: '' }
   const clock = mock.clock(on, { now: START })
   if (store) mock.store(on, store)
   on('command.register', () => {
     if (isRefused) throw new Error('refused')
     return { value: { command: 'usage-panel' } }
   })
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.open', (_, e) => {
+    app.placement = String(e.placement)
+    return { value: { isPlaced: true } }
+  })
+  on('ui.status', (_, e) => {
+    app.line = String(e.text)
+    return { value: undefined }
+  })
   on('ui.panes', () => ({ value: [{ id: 'usage' }] }) as never)
   on('ui.log', () => ({ value: undefined }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -159,43 +166,16 @@ test('the button minimizes the panel to one line and back', async ($, on) => {
   await ui.unmount()
 })
 
-test('the line above the prompt says usage, in the full text color', async ($, on) => {
-  const { clock } = world(on)
+test('the line goes to the status bar and the panel asks for the small form', async ($, on) => {
+  const { app, clock } = world(on)
   await $.session.start(start)
   await clock.advance(1)
-  const ui = await $.ui.mount({
-    plugin: 'usage',
-    component: 'AbovePrompt',
-    surface: 'desktop',
-    props: {
-      hasSurvey: false,
-      isCollapsed: false,
-      isWorking: false,
-      maxRows: 10,
-      bodyColumns: 80,
-      scroll: { offset: 0, bodyRows: 10 },
-      view: {},
-    },
-  } as never)
-  const line = await ui.find({ type: 'Text', text: /usage/ })
-  expect(line?.text).toBe('usage 5h 34% · 7d 87% · Fable 40%')
-  await ui.unmount()
+  expect(app.line).toBe('5h 34% · 7d 87% · Fable 40%')
+  expect(app.placement).toBe('widget')
+  app.five = 51
+  await clock.advance(75_000)
+  expect(app.line).toBe('5h 51% · 7d 87% · Fable 40%')
 })
-
-const LINE = {
-  plugin: 'usage',
-  component: 'AbovePrompt',
-  surface: 'desktop',
-  props: {
-    hasSurvey: false,
-    isCollapsed: false,
-    isWorking: false,
-    maxRows: 10,
-    bodyColumns: 80,
-    scroll: { offset: 0, bodyRows: 10 },
-    view: {},
-  },
-} as never
 
 const stored = (fields: Record<string, unknown>) => ({
   id: 'five_hour',
@@ -222,9 +202,7 @@ test('an answer the app cached does not replace a newer measurement', async ($, 
   const calls = app.calls
   await clock.advance(30_000)
   expect(app.calls > calls).toBe(true)
-  const ui = await $.ui.mount(LINE)
-  expect(await ui.find({ type: 'Text', text: /5h 40%/ })).toBeDefined()
-  await ui.unmount()
+  expect(app.line).toContain('5h 40%')
 })
 
 test('the one line marks a number that is no longer current, and only that one', async ($, on) => {
@@ -234,11 +212,7 @@ test('the one line marks a number that is no longer current, and only that one',
   app.isDown = true
   await clock.advance(2 * 3_600_000)
   await $.session.measure(measured(41))
-  const line = await $.ui.mount(LINE)
-  expect((await line.find({ type: 'Text', text: /usage/ }))?.text).toBe(
-    'usage 5h 41% · 7d 87% (2h old) · Fable 40% (2h old)',
-  )
-  await line.unmount()
+  expect(app.line).toBe('5h 41% · 7d 87% (2h old) · Fable 40% (2h old)')
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /does not offer/ })).toBeDefined()
   await ui.unmount()

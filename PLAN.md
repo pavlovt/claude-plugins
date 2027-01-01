@@ -1,7 +1,7 @@
 # Plan: `usage` plugin, trial
 
 Goal: plan usage (5-hour, weekly, weekly Fable) that is always current, as a block in the desktop
-app's right column and as one white line above the message box.
+app's right column and as one line under the message box.
 
 ## Why the original goes stale
 
@@ -36,8 +36,11 @@ percentage, and the "in 3h 39m" text stands still.
 
 Publishing on GitHub comes after the trial works.
 
-## Open until the trial
+## What the trial showed
 
-- Does the app seat the widget in the right column or over the chat?
-- Do clicks reach the minimize button there? If not, `/usage-panel` does the same.
-- May a plugin call the app's usage tool? If not, Fable is unavailable.
+- A plugin may call the app's usage tool, so Fable works.
+- The panel opens as a tab of the side panel, not in the right column. App 20.10192 has two ways to
+  seat a plugin there. The small form (`placement: 'widget'`) is behind a switch that Anthropic sets
+  from its servers. The `rail` placement is dropped by Claude Code 2.1.358 before the app sees it.
+  The plugin keeps asking for the small form, so it should move there once the app allows it.
+- The line is now the status line under the message box. Its text color cannot be set.

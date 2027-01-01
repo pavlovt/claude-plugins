@@ -39,12 +39,19 @@ const READING = 'reading'
 const ATTEMPT = 'attempt'
 const MINIMIZED = 'minimized'
 
+// Where the desktop app has it, a widget sits in the column with Environment and Connectors.
+// Until it does, the same request opens a tab of the side panel.
 const openPanel = ($: EngineInterface) =>
   $.ui.open({ id: PANE, title: 'Usage', placement: 'widget' })
 
 const setMinimized = async ($: EngineInterface, value: boolean) => {
   await update($, isMinimized, () => value)
   await $.store.set(MINIMIZED, value)
+}
+
+/** The app writes the plugin's name, `usage`, in front of this. */
+const showLine = async ($: EngineInterface, now: number) => {
+  $.ui.status(lineText((await read($, reading)).windows, now))
 }
 
 /** Takes in what other sessions stored, and shares `fresh` with them. */
@@ -122,7 +129,9 @@ const tick = async ($: EngineInterface) => {
   await update($, clock, () => now)
   await share($, NOTHING, now)
   const isOver = (await read($, reading)).windows.some(w => hasReset(w, now))
+  await showLine($, now)
   await refresh($, now, isOver ? TICK_MS : REFRESH_MS)
+  await showLine($, now)
 }
 
 const prepare = async ($: EngineInterface) => {
@@ -160,6 +169,7 @@ export const register: Register = on => {
       const now = await $.clock.now()
       await update($, clock, () => now)
       await share($, { listedAt: 0, windows: fromRateLimits(e.rateLimits, now) }, now)
+      await showLine($, now)
     }
     return next(e)
   })
@@ -173,18 +183,6 @@ export const register: Register = on => {
     const value = !(await read($, isMinimized))
     await setMinimized($, value)
     return { text: value ? 'Usage panel minimized.' : 'Usage panel expanded.' }
-  })
-
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.props.hasSurvey) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    const list = (await read($, reading)).windows
-    const now = await read($, clock)
-    return (
-      <Box>
-        <Text color="text">usage {lineText(list, now)}</Text>
-      </Box>
-    )
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
