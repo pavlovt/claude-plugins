@@ -242,6 +242,65 @@ test('the X closes the floating block, a new session keeps it closed, the comman
   await ui.unmount()
 })
 
+/** A store that the test can write to, as a session in another chat would. */
+const sharedStore = (on: On) => {
+  const values: Record<string, unknown> = {}
+  const gate: { wait?: Promise<void> } = {}
+  on('store.get', async (_, e) => {
+    const value = values[e.key]
+    if (e.key === 'minimized') await gate.wait
+    return { value: (e as { isVersioned?: boolean }).isVersioned ? { value, version: 1 } : value, version: 1 } as never
+  })
+  on('store.set', (_, e) => {
+    values[e.key] = e.value
+    return { value: (e as { ifVersion?: number }).ifVersion === undefined ? undefined : { isSet: true, version: 1 } } as never
+  })
+  return { values, gate }
+}
+
+test('a chat that is already open follows minimizing and closing in another chat', async ($, on) => {
+  const { clock } = world(on, null)
+  const { values } = sharedStore(on)
+  await $.session.start(start)
+  await clock.advance(1)
+  const ui = await $.ui.mount(BLOCK)
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeDefined()
+
+  values.minimized = true
+  await clock.advance(1_000)
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
+  expect(await ui.find({ key: 'header' })).toBeDefined()
+
+  values.closed = true
+  await clock.advance(1_000)
+  expect(await ui.find({ key: 'header' })).toBeUndefined()
+
+  values.closed = false
+  values.minimized = false
+  await clock.advance(1_000)
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a click made while the shared state is being read is kept', async ($, on) => {
+  const { clock } = world(on, null)
+  const { gate } = sharedStore(on)
+  await $.session.start(start)
+  await clock.advance(1)
+  const ui = await $.ui.mount(BLOCK)
+  let release = () => {}
+  gate.wait = new Promise(resolve => {
+    release = resolve
+  })
+  await clock.advance(1_000)
+  await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'header' })
+  release()
+  gate.wait = undefined
+  await clock.advance(1)
+  expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
+  await ui.unmount()
+})
+
 test('the command switches the floating block and opens no tab', async ($, on) => {
   const { app, clock } = world(on)
   await $.session.start(start)

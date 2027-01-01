@@ -28,6 +28,8 @@ const COMMAND = 'usage-panel'
 
 const TICK_MS = 15_000
 const REFRESH_MS = 60_000
+// Nothing tells a session that another one wrote to $.store, so it looks this often.
+const FOLLOW_MS = 1_000
 // The app answers from a cache this old at most, so an answer is dated by it:
 // dated now, it would replace a newer measurement.
 const APP_CACHE_MS = 60_000
@@ -51,14 +53,42 @@ const TROUBLE_ROWS = 2
 // The desktop app has the floating block instead: there a pane is a tab of the side panel.
 const openPanel = ($: EngineInterface) => $.ui.open({ id: PANE, title: 'Usage' })
 
-const setMinimized = async ($: EngineInterface, value: boolean) => {
-  await update($, isMinimized, () => value)
-  await $.store.set(MINIMIZED, value)
+let choices = 0
+let isFollowing = false
+
+/** Shows the person's choice here at once, then stores it for every other session. */
+const choose = async ($: EngineInterface, show: () => Promise<unknown>, key: string, value: boolean) => {
+  choices += 1
+  try {
+    await show()
+    await $.store.set(key, value)
+  } finally {
+    // Counted again, so that a read begun before the write ended is dropped too.
+    choices += 1
+  }
 }
 
-const setClosed = async ($: EngineInterface, value: boolean) => {
-  await update($, isClosed, () => value)
-  await $.store.set(CLOSED, value)
+const setMinimized = ($: EngineInterface, value: boolean) =>
+  choose($, () => update($, isMinimized, () => value), MINIMIZED, value)
+
+const setClosed = ($: EngineInterface, value: boolean) =>
+  choose($, () => update($, isClosed, () => value), CLOSED, value)
+
+/** Takes over what was last chosen in any session: minimized or not, closed or not. */
+const followChoices = async ($: EngineInterface) => {
+  if (isFollowing) return
+  isFollowing = true
+  try {
+    const before = choices
+    const wasMinimized = (await $.store.get(MINIMIZED)) === true
+    const wasClosed = (await $.store.get(CLOSED)) === true
+    // A click made during the read is newer than what was read.
+    if (choices !== before) return
+    if ((await read($, isMinimized)) !== wasMinimized) await update($, isMinimized, () => wasMinimized)
+    if ((await read($, isClosed)) !== wasClosed) await update($, isClosed, () => wasClosed)
+  } finally {
+    isFollowing = false
+  }
 }
 
 /** The app writes the plugin's name in front of this, which is why the name has a capital. */
@@ -84,6 +114,7 @@ let retryAt = 0
 let retryMs = FIRST_RETRY_MS
 let isAsking = false
 let timer: { cancel: () => void } | undefined
+let followTimer: { cancel: () => void } | undefined
 
 // One session at a time asks, so that ten open sessions do not ask ten times.
 const claim = async ($: EngineInterface, now: number, minAgeMs: number) => {
@@ -147,10 +178,7 @@ const tick = async ($: EngineInterface) => {
 }
 
 const prepare = async ($: EngineInterface) => {
-  const wasMinimized = (await $.store.get(MINIMIZED)) === true
-  await update($, isMinimized, () => wasMinimized)
-  const wasClosed = (await $.store.get(CLOSED)) === true
-  await update($, isClosed, () => wasClosed)
+  await followChoices($)
   await $.command.register({
     name: COMMAND,
     description: 'Show the usage panel, or switch it between full and one line',
@@ -199,6 +227,8 @@ export const register: Register = on => {
     timer?.cancel()
     timer = $.clock.every(TICK_MS, () => inBackground($, tick($)))
     inBackground($, tick($))
+    followTimer?.cancel()
+    followTimer = $.clock.every(FOLLOW_MS, () => inBackground($, followChoices($)))
     if (e.surface === 'terminal') inBackground($, openPanel($))
     inBackground($, prepare($))
     return next(e)

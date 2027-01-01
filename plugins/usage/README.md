@@ -6,7 +6,7 @@ This is an unofficial plugin. It is not made by Anthropic.
 
 ## What it shows
 
-- 5-hour, weekly and weekly Fable usage.
+- 5-hour, weekly and weekly Fable usage. Only limits that the app reports for your plan are shown, so without a Fable limit there is no Fable row.
 - A small block with a bar, a percentage and the reset time for each. In the desktop app it floats at the bottom right of the conversation, above the message box.
 - One line in the bar under the message box, for example `Usage 5h 12% · 7d 40% · Fable 8%`. Claude Code sets its color.
 
@@ -23,6 +23,8 @@ A limit that has passed its reset time shows a dash until a new reading arrives.
 ## Close and minimize
 
 Click × at the top right of the block to close it. It stays closed in new sessions too, until you run `/usage-panel`. The line under the message box stays.
+
+Chats that are already open follow within about a second: minimize or close the block in one, and it is the same in all.
 
 Click the rest of the top row to minimize the block, or run `/usage-panel`. The minimized block shows one line. In a terminal or VS Code the block is a panel, and `/usage-panel` also opens it if it is closed.
 
