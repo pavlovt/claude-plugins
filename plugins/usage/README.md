@@ -18,6 +18,12 @@ Each limit has:
 - a bar: green below 70%, amber from 70% and red from 90%
 - the time it resets, and how long that is from now
 
+### The minimized block
+
+Minimized, the block is one line with the percentages only:
+
+<img src="images/minimized.png" width="400" alt="The minimized usage block: one line with the grip, 5h 9% · 7d 90% · Fable 43%, an arrow and an ×">
+
 ### The line
 
 The same numbers are always in one line under the message box, also while the block is closed:
@@ -74,10 +80,41 @@ The grip, the arrow and the × light up when the mouse is over them.
 
 The block remembers where you put it and whether it is minimized or closed. All chats share this: change it in one, and the other open chats follow within about a second. New chats start the same way.
 
-### Where it can go
+## Change the position
 
-- Left and right, it can go anywhere in the conversation. Dropped near an edge, it goes to the edge.
-- Up, the app allows 14 rows above the message box. The full block can move up about 3 rows and the minimized one about 12. It cannot reach the top of the conversation.
+1. Put the mouse on the header: the grip `⋮⋮` or the title. For the minimized block that is the grip or the numbers.
+2. Hold the left button and drag. The block follows the mouse.
+3. Let go. The block stays there, and the place is saved.
+
+The full and the minimized block both move this way. A click without moving the mouse minimizes or expands the block instead.
+
+The block starts at the bottom right, just above the message box. To put it back, drag it there.
+
+### How the place is kept
+
+- There is one place for all chats, open and new. You cannot have a different place in each chat.
+- The place is counted from the nearer side. A block at the right edge stays at the right edge when the window gets wider or narrower.
+- Dropped within 4 characters of the left or right edge, the block goes to that edge. Dropped within 1 row of the lowest or highest place, it goes there.
+- The full and the minimized block share the place. If you put the minimized block higher than the full one can go, the full one opens as high as it can. Minimize it, and it goes back up.
+
+### Limits
+
+The app gives the plugin an area above the message box to draw in, and the block cannot leave it:
+
+| Direction | How far |
+|---|---|
+| Left and right | The whole width of the conversation |
+| Up | 14 rows of text above the message box at most, less in a low window |
+| Down | To the message box, not over or under it |
+
+The block itself takes part of the 14 rows. The full block with three limits can move up about 3 rows, and the minimized one about 12.
+
+So the block cannot be:
+
+- at the top of the conversation
+- in the sidebar, in the column with Environment and Connectors, or in another pane
+- outside the app's window
+- made larger or smaller by dragging
 
 ## How current the numbers are
 
@@ -109,7 +146,7 @@ Start a new chat. Chats that were already open may still run the old version.
 
 ## What the app does not allow
 
-- The block cannot be in the column with Environment and Connectors.
+- The block cannot leave its area above the message box. See [Limits](#limits).
 - The mouse cursor cannot change over the block. That is why the controls light up instead.
 - The color of the line under the message box is set by Claude Code.
 

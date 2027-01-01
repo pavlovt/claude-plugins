@@ -14,7 +14,11 @@ A small block above the message box that you can drag, minimize and close:
 
 <img src="plugins/usage/images/block.png" width="400" alt="The usage block: a bar, a percentage and a reset time for the 5-hour, weekly and weekly Fable limits">
 
-And one line under the message box:
+Minimized, it is one line:
+
+<img src="plugins/usage/images/minimized.png" width="400" alt="The minimized usage block: one line with the grip, 5h 9% · 7d 90% · Fable 43%, an arrow and an ×">
+
+The same numbers are also in a line under the message box:
 
 <img src="plugins/usage/images/line.png" width="720" alt="The message box with the line Usage 5h 8% · 7d 90% · Fable 43% below it">
 
