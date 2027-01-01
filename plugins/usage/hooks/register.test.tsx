@@ -199,7 +199,6 @@ test('a click on the header of the floating block minimizes it and back', async 
   await $.session.start(start)
   await clock.advance(1)
   const ui = await $.ui.mount(BLOCK)
-  await ui.resize({ columns: 36, rows: 1, in: 'header' })
   const click = () => ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'header' })
   expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeDefined()
   await click()
@@ -210,13 +209,28 @@ test('a click on the header of the floating block minimizes it and back', async 
   await ui.unmount()
 })
 
+test('no click on the minimize row closes the block, wherever it lands', async ($, on) => {
+  const { clock } = world(on)
+  await $.session.start(start)
+  await clock.advance(1)
+  const ui = await $.ui.mount(BLOCK)
+  // First as the app may report it before it has measured the row, then measured.
+  for (const columns of [0, 36]) {
+    if (columns > 0) await ui.resize({ columns, rows: 1, in: 'header' })
+    for (const x of [0, 20, 33, 34, 35]) {
+      await ui.pointer({ type: 'down', x, y: 0, button: 'left', in: 'header' })
+      expect(await ui.find({ key: 'header' })).toBeDefined()
+    }
+  }
+  await ui.unmount()
+})
+
 test('the X closes the floating block, a new session keeps it closed, the command shows it', async ($, on) => {
   const { app, clock } = world(on)
   await $.session.start(start)
   await clock.advance(1)
   const ui = await $.ui.mount(BLOCK)
-  await ui.resize({ columns: 36, rows: 1, in: 'header' })
-  await ui.pointer({ type: 'down', x: 35, y: 0, button: 'left', in: 'header' })
+  await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'close' })
   expect(await ui.find({ type: 'Text', text: 'Weekly · Fable' })).toBeUndefined()
   expect(await ui.find({ key: 'header' })).toBeUndefined()
   expect(app.line).toBe('5h 34% · 7d 87% · Fable 40%')

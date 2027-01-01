@@ -295,7 +295,10 @@ export const register: Register = on => {
           borderColor="promptBorder"
           backgroundColor="userMessageBackground"
         >
-          <Client key="header" module="./header.tsx" props={header} width={isSmall ? undefined : '100%'} />
+          <Box flexDirection="row" gap={1}>
+            <Client key="header" module="./header.tsx" props={header} flexGrow={1} />
+            <Client key="close" module="./close.tsx" props={null} />
+          </Box>
           {!isSmall && windowRows({ Box, Text }, list, now, false)}
           {!isSmall && hasTrouble && <Text dimColor>{trouble}</Text>}
         </Box>
