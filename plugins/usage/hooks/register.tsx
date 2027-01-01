@@ -54,21 +54,9 @@ const setMinimized = async ($: EngineInterface, value: boolean) => {
   await $.store.set(MINIMIZED, value)
 }
 
-// Whether the white line beside the prompt is on screen.
-let hasWhiteLine = false
-
-/**
- * The app draws this line gray and lets no plugin change that, so it shows only where the white
- * one has no room. The app writes the plugin's name in front, which is why the name has a capital.
- */
+/** The app writes the plugin's name in front of this, which is why the name has a capital. */
 const showLine = async ($: EngineInterface, now: number) => {
-  $.ui.status(hasWhiteLine ? undefined : lineText((await read($, reading)).windows, now))
-}
-
-const setWhiteLine = ($: EngineInterface, value: boolean, now: number) => {
-  if (hasWhiteLine === value) return
-  hasWhiteLine = value
-  inBackground($, showLine($, now))
+  $.ui.status(lineText((await read($, reading)).windows, now))
 }
 
 /** Takes in what other sessions stored, and shares `fresh` with them. */
@@ -261,17 +249,10 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     const { maxColumns, floatColumns, floatRows } = e.props
-    if (e.surface !== 'desktop') return next(e)
+    if (e.surface !== 'desktop' || floatColumns < MIN_COLUMNS) return next(e)
+    const { Box, Client, Text } = $.ui.resolve(e)
     const list = (await read($, reading)).windows
     const now = await read($, clock)
-    const line = lineText(list, now) && `Usage ${lineText(list, now)}`
-    // One column of space on each side.
-    const lineColumns = line ? line.length + 2 : 0
-    const hasRoom = lineColumns > 0 && lineColumns <= maxColumns
-    setWhiteLine($, hasRoom, now)
-    if (floatColumns < MIN_COLUMNS) return next(e)
-    const { Box, Client, Text } = $.ui.resolve(e)
-    const cellColumns = hasRoom ? lineColumns : 0
     const trouble = await read($, problem)
     const isStale = list.length === 0 || list.some(w => ageText(w, now) !== '')
     const hasTrouble = isStale && trouble !== ''
@@ -284,15 +265,14 @@ export const register: Register = on => {
       isTitle: !isSmall,
     }
 
-    // The cell stands level with the row under the message box. The floating box ends at the right edge of the free space beside the
+    // The cell itself takes no room. The box ends at the right edge of the free space beside the
     // message box, and reaches over the conversation only where that space is narrower than it.
     return (
-      <Box width={cellColumns} paddingX={hasRoom ? 1 : 0}>
-        {hasRoom && <Text color="text">{line}</Text>}
+      <Box width={0}>
         <Box
           position="absolute"
           anchor="above"
-          right={cellColumns - maxColumns}
+          right={-maxColumns}
           width={isSmall ? undefined : BLOCK_COLUMNS}
           flexDirection="column"
           gap="xs"

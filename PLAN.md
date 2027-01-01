@@ -46,4 +46,4 @@ Publishing on GitHub comes after the trial works.
 - Only `Box`, `Text` and `Client` may be drawn there, so the minimize control is a clickable row.
 - The plugin's name is `Usage` with a capital because the app writes it in front of the line.
 - The line is now the status line under the message box. The app draws it gray and the color cannot
-  be set, so a white line is drawn beside that row, and the gray one shows only where it has no room.
+  be set. A white line beside the message box (0.3.0) was tried and dropped: the user prefers this spot.
