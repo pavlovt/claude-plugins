@@ -27,6 +27,7 @@ declare module 'claude-code' {
       reading: Shaped<Reading>
       now: number
       isMinimized: boolean
+      isClosed: boolean
       problem: string
     }
   }

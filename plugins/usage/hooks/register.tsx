@@ -20,6 +20,7 @@ const NOTHING: Reading = { listedAt: 0, windows: [] }
 const reading = atom({ plugin: 'Usage', key: 'reading' } as const, NOTHING, { shape: 'reading-1' })
 const clock = atom({ plugin: 'Usage', key: 'now' } as const, 0)
 const isMinimized = atom({ plugin: 'Usage', key: 'isMinimized' } as const, false)
+const isClosed = atom({ plugin: 'Usage', key: 'isClosed' } as const, false)
 const problem = atom({ plugin: 'Usage', key: 'problem' } as const, '')
 
 const PANE = 'usage'
@@ -38,6 +39,7 @@ const LAST_RETRY_MS = 120_000
 const READING = 'reading'
 const ATTEMPT = 'attempt'
 const MINIMIZED = 'minimized'
+const CLOSED = 'closed'
 
 // The floating block, in character cells. The app gives a floating box 14 rows at most.
 const BLOCK_COLUMNS = 38
@@ -52,6 +54,11 @@ const openPanel = ($: EngineInterface) => $.ui.open({ id: PANE, title: 'Usage' }
 const setMinimized = async ($: EngineInterface, value: boolean) => {
   await update($, isMinimized, () => value)
   await $.store.set(MINIMIZED, value)
+}
+
+const setClosed = async ($: EngineInterface, value: boolean) => {
+  await update($, isClosed, () => value)
+  await $.store.set(CLOSED, value)
 }
 
 /** The app writes the plugin's name in front of this, which is why the name has a capital. */
@@ -142,9 +149,11 @@ const tick = async ($: EngineInterface) => {
 const prepare = async ($: EngineInterface) => {
   const wasMinimized = (await $.store.get(MINIMIZED)) === true
   await update($, isMinimized, () => wasMinimized)
+  const wasClosed = (await $.store.get(CLOSED)) === true
+  await update($, isClosed, () => wasClosed)
   await $.command.register({
     name: COMMAND,
-    description: 'Open the usage panel, or switch it between full and one line',
+    description: 'Show the usage panel, or switch it between full and one line',
   })
 }
 
@@ -208,6 +217,10 @@ export const register: Register = on => {
 
   on('command.run', { command: COMMAND }, async $ => {
     const hasBlock = (await $.session.surfaces()).includes('desktop')
+    if (hasBlock && (await read($, isClosed))) {
+      await setClosed($, false)
+      return { text: 'Usage panel opened.' }
+    }
     const isOpen = hasBlock || (await $.ui.panes()).some(pane => pane.id === PANE)
     if (!isOpen) {
       await openPanel($)
@@ -250,6 +263,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     const { maxColumns, floatColumns, floatRows } = e.props
     if (e.surface !== 'desktop' || floatColumns < MIN_COLUMNS) return next(e)
+    if (await read($, isClosed)) return next(e)
     const { Box, Client, Text } = $.ui.resolve(e)
     const list = (await read($, reading)).windows
     const now = await read($, clock)
@@ -290,6 +304,11 @@ export const register: Register = on => {
   })
 
   on('ui.message', async ($, e, next) => {
+    if (e.data === 'close') {
+      await setClosed($, true)
+      $.ui.toast(`Usage panel closed. Type /${COMMAND} to show it again.`)
+      return {}
+    }
     if (e.data !== 'toggle') return next(e)
     await setMinimized($, !(await read($, isMinimized)))
     return {}

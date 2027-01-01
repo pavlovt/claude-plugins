@@ -20,9 +20,11 @@ A limit that has passed its reset time shows a dash until a new reading arrives.
 - Sessions share the reading, so many open sessions do not each ask.
 - Refreshing makes no model request and uses no tokens.
 
-## Minimize
+## Close and minimize
 
-Click the top row of the block, or run `/usage-panel`. The minimized block shows one line. In a terminal or VS Code the block is a panel, and `/usage-panel` also opens it if it is closed.
+Click × at the top right of the block to close it. It stays closed in new sessions too, until you run `/usage-panel`. The line under the message box stays.
+
+Click the rest of the top row to minimize the block, or run `/usage-panel`. The minimized block shows one line. In a terminal or VS Code the block is a panel, and `/usage-panel` also opens it if it is closed.
 
 ## Limits
 

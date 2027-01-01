@@ -1,6 +1,6 @@
 {
   "name": "Usage",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Live plan usage: 5-hour, weekly and weekly Fable, in a small block and in one line",
   "types": "./types/index.d.ts",
   "author": {
