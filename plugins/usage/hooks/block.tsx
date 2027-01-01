@@ -40,7 +40,7 @@ const BODY_PADDING_ROWS = 0.75
 const BORDER_ROWS = 0.25
 const CONTROL_COLUMNS = 3
 // The padding, the grip, the gaps, both controls and the border around the one line.
-const SMALL_EXTRA_COLUMNS = 12
+const SMALL_EXTRA_COLUMNS = 13
 
 /**
  * The whole floating block. It is drawn here, on the app's side, because a drag that goes through
@@ -151,7 +151,7 @@ export default function Block(props: BlockProps, surface: ClientSurface<State>) 
       >
         <Box flexDirection="row" alignItems="stretch" height={HEADER_ROWS} flexShrink={0} backgroundColor="selectionBg">
           <Box flexDirection="row" alignItems="center" flexGrow={1} gap={1}>
-            <Box height="100%" alignItems="center" paddingLeft={1} backgroundColor={fill('move')}>
+            <Box key="grip" height="100%" alignItems="center" paddingLeft={1} paddingRight={1} backgroundColor={fill('move')}>
               <Text color={ink('move')}>⋮⋮</Text>
             </Box>
             <Text color="text" bold>

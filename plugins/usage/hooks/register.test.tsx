@@ -231,6 +231,16 @@ test('the control under the pointer lights up', async ($, on) => {
   await ui.unmount()
 })
 
+test('the grip highlight is as wide on the right of the dots as on the left', async ($, on) => {
+  const { clock } = world(on)
+  await $.session.start(start)
+  await clock.advance(1)
+  const ui = await $.ui.mount(BLOCK)
+  const grip = (await ui.find({ key: 'grip', in: 'block' } as never)) as { props: Record<string, number> }
+  expect(grip.props.paddingRight).toBe(grip.props.paddingLeft)
+  await ui.unmount()
+})
+
 test('the X closes the block, a new session keeps it closed, the command shows it', async ($, on) => {
   const { app, clock } = world(on)
   await $.session.start(start)
