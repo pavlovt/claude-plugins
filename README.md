@@ -4,9 +4,21 @@ Plugins for Claude Code.
 
 | Plugin | What it does |
 |---|---|
-| [Usage](plugins/usage) | Shows plan usage (5-hour, weekly, weekly Fable) in a small block and in one line. |
+| [Usage](plugins/usage) | Shows how much of your plan you have used: 5-hour, weekly and weekly Fable. |
 
 Each plugin is installed separately.
+
+## Usage
+
+A small block above the message box that you can drag, minimize and close:
+
+<img src="plugins/usage/images/block.png" width="400" alt="The usage block: a bar, a percentage and a reset time for the 5-hour, weekly and weekly Fable limits">
+
+And one line under the message box:
+
+<img src="plugins/usage/images/line.png" width="720" alt="The message box with the line Usage 5h 8% · 7d 90% · Fable 43% below it">
+
+[Read how to use it](plugins/usage).
 
 ## Install
 
